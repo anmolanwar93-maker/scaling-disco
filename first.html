@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Builder App with Photo Cropping</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.css">
+    
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --bg-color: #f0f2f5;
+            --border-style: 1px solid #333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Mobile Tabs Navigation --- */
+        .mobile-tabs {
+            display: none; 
+            background: #fff;
+            padding: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            text-align: center;
+            z-index: 100;
+        }
+
+        .tab-btn {
+            padding: 10px 25px;
+            margin: 0 5px;
+            border: none;
+            background: #eee;
+            border-radius: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #555;
+        }
+
+        .tab-btn.active {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        /* --- Main Layout --- */
+        .main-container {
+            display: flex;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* --- Editor Panel (Left) --- */
+        .editor-panel {
+            width: 40%;
+            padding: 20px;
+            background: white;
+            overflow-y: auto;
+            border-right: 2px solid #ccc;
+        }
+
+        .editor-panel h2 {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .form-group { margin-bottom: 15px; }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #444;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            background: #fafafa;
+        }
+
+        textarea { height: 70px; resize: vertical; }
+
+        .helper-text { font-size: 11px; color: #888; margin-top: 2px; }
+
+        /* --- Preview Panel (Right) --- */
+        .preview-panel {
+            width: 60%;
+            padding: 30px;
+            background: #525659;
+            overflow-y: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        /* --- A4 Paper Simulation --- */
+        .resume-paper {
+            background: white;
+            width: 210mm; 
+            min-height: 297mm; 
+            padding: 10mm; 
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        /* --- The Thin Border Inside --- */
+        .resume-border-container {
+            border: 1px solid #000; 
+            height: 100%;
+            min-height: 275mm;
+            padding: 15px 25px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Resume Typography */
+        /* Header uses Flexbox for CV and Photo positioning */
+        .resume-header { 
+            text-align: left; 
+            margin-bottom: 10px; 
+            display: flex; 
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        /* Block containing CV, Name, Role, Contact */
+        .header-info-block {
+            flex-grow: 1; 
+            max-width: 78%; /* Space for photo on right */
+        }
+        
+        /* CV Heading Style - Center Fix (already mostly correct, confirmed) */
+        .cv-heading {
+            font-size: 26px; 
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-align: center; 
+            border-bottom: 2px solid #000; 
+            display: block; 
+            padding-bottom: 5px;
+        }
+        
+        .cv-heading-wrapper {
+             text-align: center;
+             width: 100%; 
+             margin-bottom: 15px; 
+        }
+
+        /* Name Alignment Change - Removed underline */
+        .resume-name {
+            font-size: 20px; 
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: block; 
+            margin-bottom: 2px;
+        }
+        /* Designation Alignment Change */
+        .resume-sub-role { 
+            font-size: 15px; 
+            font-weight: bold; 
+            margin-bottom: 15px; 
+            display: block;
+        }
+        
+        /* Contact Info Left Aligned */
+        .resume-contact { 
+            font-size: 13px;
+            text-align: left; 
+            margin-top: 5px;
+            padding-left: 0;
+            border-top: 1px solid #ddd;
+            padding-top: 5px;
+        }
+
+        /* Photo Container Styling (UPDATED TO 35MM X 45MM) */
+        .photo-container {
+            width: 35mm;
+            height: 45mm; 
+            border: 1px solid #ccc;
+            background-color: #f9f9f9;
+            overflow: hidden;
+            flex-shrink: 0;
+            margin-left: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .photo-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* Ensures image covers container */
+        }
+        /* Placeholder text */
+        .photo-container::before {
+            content: "Photo (35mm x 45mm)";
+            color: #aaa;
+            font-size: 10px;
+            display: block;
+            text-align: center;
+            line-height: normal;
+        }
+        .photo-container.has-photo::before {
+            content: none;
+        }
+        
+        .section-title {
+            font-size: 15px;
+            font-weight: bold;
+            text-transform: uppercase;
+            background: #eee;
+            padding: 2px 5px;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            border-left: 4px solid #333;
+        }
+        .content-text { font-size: 14px; line-height: 1.4; text-align: justify; }
+        ul.resume-list { padding-left: 25px; font-size: 14px; line-height: 1.5; }
+        .personal-info-table { width: 100%; font-size: 14px; margin-top: 5px; }
+        .personal-info-table td { padding: 2px 0; vertical-align: top; }
+        .personal-info-label { font-weight: bold; width: 140px; }
+        .signature-section {
+            margin-top: auto;
+            padding-top: 30px;
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        /* --- GLOBAL DOWNLOAD BUTTON --- */
+        .download-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background 0.3s;
+        }
+
+        .download-btn:hover:not(:disabled) { background-color: #2980b9; }
+        .download-btn:disabled { background-color: #95a5a6; cursor: not-allowed; }
+
+
+        /* Floating Print Button for Mobile */
+        .print-btn-float {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            cursor: pointer;
+            z-index: 1000;
+            display: none; 
+        }
+        .print-btn-float:disabled { background-color: #95a5a6; cursor: not-allowed; }
+
+        /* --- CROPPING MODAL CSS --- */
+        .cropper-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .cropper-modal.active {
+            display: flex;
+        }
+
+        .cropper-container-wrapper {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 90%;
+            max-height: 90%;
+            overflow: auto;
+            position: relative;
+        }
+
+        #imageToCrop {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .cropper-controls {
+            margin-top: 15px;
+            text-align: center;
+        }
+        .cropper-controls button {
+            padding: 10px 20px;
+            margin: 0 5px;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        #cropButton {
+            background: var(--accent-color);
+            color: white;
+        }
+        #cancelCropButton {
+            background: #e74c3c;
+            color: white;
+        }
+
+
+        /* --- MOBILE & TABLET RESPONSIVENESS --- */
+        @media screen and (max-width: 768px) {
+            body { height: auto; overflow: visible; }
+            .mobile-tabs { display: block; position: sticky; top: 0; }
+            .main-container { display: block; }
+            
+            /* Toggle Visibility classes */
+            .editor-panel.hidden { display: none; }
+            .preview-panel.hidden { display: none; }
+
+            .editor-panel { width: 100%; border: none; padding-bottom: 80px; }
+            
+            /* Mobile Preview Adjustment */
+            .preview-panel { 
+                width: 100%; 
+                padding: 10px; 
+                background: #e0e0e0;
+                overflow-x: hidden;
+            }
+            
+            /* Scaled down paper for mobile view only */
+            .resume-paper {
+                width: 100%;
+                min-height: auto;
+                zoom: 0.65; 
+            }
+
+            .print-btn-float { display: block; }
+
+            /* Hide the large button in editor on mobile */
+            .download-btn { display: none; }
+        }
+
+        /* --- PRINT SETTINGS (A4 Optimization) --- */
+        @media print {
+            @page { margin: 0; size: A4; }
+            body { background: white; display: block; }
+            .mobile-tabs, .editor-panel, .print-btn-float, .cropper-modal { display: none !important; }
+            .preview-panel { 
+                display: block !important; 
+                width: 100%; 
+                padding: 0; 
+                background: white; 
+                overflow: visible;
+            }
+            .resume-paper {
+                width: 100%;
+                box-shadow: none;
+                padding: 0;
+                margin: 0;
+                zoom: 1; 
+                page-break-after: avoid;
+            }
+            .resume-border-container {
+                margin: 10mm; 
+                min-height: 270mm;
+                border: 1px solid #000 !important; 
+                -webkit-print-color-adjust: exact;
+            }
+            .photo-container {
+                border: 1px solid #000;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="mobile-tabs">
+        <button class="tab-btn active" onclick="switchTab('edit')" id="btnEdit">✏️ Edit</button>
+        <button class="tab-btn" onclick="switchTab('preview')" id="btnPreview">👁️ Preview</button>
+    </div>
+
+    <div class="main-container">
+        <div class="editor-panel" id="editorPanel">
+            <h2>Create Resume</h2>
+            
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" id="inName" placeholder="Your Full Name (e.g., RISHABH SHARMA)" oninput="updateResume()">
+            </div>
+            <div class="form-group">
+                <label>Job Title / Role</label>
+                <input type="text" id="inRole" placeholder="e.g. Computer Operator, Data Entry" oninput="updateResume()">
+            </div>
+            
+            <hr style="margin: 15px 0; border-color: #eee;">
+            <label style="color:var(--primary-color);">Profile Photo (Optional)</label>
+            <div class="form-group" style="display:flex; gap:10px;">
+                <input type="file" id="inPhoto" accept="image/*" style="flex-grow:1;"> 
+                <button type="button" onclick="removePhoto()" style="padding:10px; background: #e74c3c; color: white; border: none; border-radius: 5px; cursor: pointer;">Remove</button>
+            </div>
+            <p class="helper-text" style="margin-bottom: 10px;">*Achhe result ke liye photo ko pehle se hi **35mm x 45mm** aspect ratio mein crop kiya jayega.</p>
+            <hr style="margin: 15px 0; border-color: #eee;">
+            
+            
+            <div class="form-group">
+                <label>Address</label>
+                <input type="text" id="inAddress" placeholder="Full Postal Address" oninput="updateResume()">
+            </div>
+            <div class="form-group">
+                <label>Contact Details</label>
+                <input type="text" id="inContact" placeholder="Phone No. | Email Address" oninput="updateResume()">
+            </div>
+
+            <hr style="margin: 15px 0; border-color: #eee;">
+
+            <div class="form-group">
+                <label>Career Objective</label>
+                <textarea id="inObjective" oninput="updateResume()" placeholder="Write your career objective here..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Academic Qualification <span class="helper-text">(Enter for new point)</span></label>
+                <textarea id="inAcademic" oninput="updateResume()" placeholder="e.g. 10th passed from UP Board in 2020&#10;12th passed from UP Board in 2022"></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label>Additional Qualification</label>
+                <textarea id="inOther" oninput="updateResume()" placeholder="e.g. DCA (Diploma in Computer Application)&#10;Perusing O-Level"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Work Experience</label>
+                <textarea id="inExp" oninput="updateResume()" placeholder="Write your experience or 'Fresher'"></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label>Hobbies <span class="helper-text">(Enter for new point)</span></label>
+                <textarea id="inHobbies" oninput="updateResume()" placeholder="e.g. Cricket, Reading Books, Listening to Music"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Strength <span class="helper-text">(Enter for new point)</span></label>
+                <textarea id="inStrength" oninput="updateResume()" placeholder="e.g. Hard working, Self-Motivated, Team Player"></textarea>
+            </div>
+
+
+            <hr style="margin: 15px 0; border-color: #eee;">
+            <label style="color:var(--primary-color);">Personal Information</label>
+            
+            <div class="form-group"><input type="text" id="inFather" placeholder="Father's Name" oninput="updateResume()"></div>
+            <div class="form-group"><input type="text" id="inDob" placeholder="Date of Birth (DD-MM-YYYY)" oninput="updateResume()"></div>
+            <div class="form-group"><input type="text" id="inLang" placeholder="Languages Known (e.g., Hindi & English)" oninput="updateResume()"></div>
+            <div class="form-group"><input type="text" id="inNation" placeholder="Nationality (e.g., Indian)" oninput="updateResume()"></div>
+            
+            <div class="form-group">
+                <label>Marital Status</label>
+                <input type="text" id="inMarital" placeholder="e.g., Unmarried, Married" oninput="updateResume()">
+            </div>
+
+            <button class="download-btn" id="desktopDownloadBtn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+        </div>
+
+        <div class="preview-panel hidden" id="previewPanel">
+            <div class="resume-paper" id="resumeContent">
+                <div class="resume-border-container">
+                    
+                    <div class="resume-header">
+                        <div class="header-info-block">
+                            <div class="cv-heading-wrapper">
+                                <div class="cv-heading">CURRICULUM VITAE</div>
+                            </div>
+
+                            <div class="resume-name" id="outName"></div>
+                            <div class="resume-sub-role" id="outRole"></div>
+                            
+                            <div class="resume-contact">
+                                <div id="outAddress"></div>
+                                <div id="outContact"></div>
+                            </div>
+                        </div>
+
+                        <div id="photoPreview" class="photo-container">
+                        </div>
+                    </div>
+
+                    <div class="section-title">CAREER OBJECTIVE</div>
+                    <div class="content-text" id="outObjective"></div>
+
+                    <div class="section-title">ACADEMIC QUALIFICATION</div>
+                    <ul class="resume-list" id="outAcademic"></ul>
+
+                    <div class="section-title">ADDITIONAL QUALIFICATION</div>
+                    <ul class="resume-list" id="outOther"></ul>
+
+                    <div class="section-title">WORK EXPERIENCE</div>
+                    <ul class="resume-list" id="outExp"></ul>
+
+                    <div class="section-title">HOBBIES</div>
+                    <ul class="resume-list" id="outHobbies"></ul>
+
+                    <div class="section-title">STRENGTH</div>
+                    <ul class="resume-list" id="outStrength"></ul>
+
+
+                    <div class="section-title">PERSONAL INFORMATION</div>
+                    <table class="personal-info-table">
+                        <tr>
+                            <td class="personal-info-label">Father's Name</td>
+                            <td>: <span id="outFather"></span></td>
+                        </tr>
+                        <tr>
+                            <td class="personal-info-label">Date of Birth</td>
+                            <td>: <span id="outDob"></span></td>
+                        </tr>
+                        <tr>
+                            <td class="personal-info-label">Language Known</td>
+                            <td>: <span id="outLang"></span></td>
+                        </tr>
+                        <tr>
+                            <td class="personal-info-label">Nationality</td>
+                            <td>: <span id="outNation"></span></td>
+                        </tr>
+                        <tr>
+                            <td class="personal-info-label">Marital Status</td>
+                            <td>: <span id="outMarital"></span></td>
+                        </tr>
+                    </table>
+
+                    <div class="section-title" style="background:none; border:none; margin-top:auto;">DECLARATION</div>
+                    <p class="content-text">I hereby declared that the above information given by me is true to best of my Knowledge.</p>
+
+                    <div class="signature-section">
+                        <div>
+                            Date: <span id="currentDate"></span><br>
+                            Place: Kanpur Nagar
+                        </div>
+                        <div style="text-align: center;">
+                            (<span id="outSignName"></span>)
+                        </div>
+                    </div>
+
+                </div> </div>
+            
+            <button class="print-btn-float" id="mobileDownloadBtn" onclick="window.print()">🖨️ PDF</button>
+        </div>
+    </div>
+
+    <div class="cropper-modal" id="cropModal">
+        <div class="cropper-container-wrapper">
+            <h3>Crop Your Photo (35mm x 45mm Aspect)</h3>
+            <div style="max-width: 600px; max-height: 500px;">
+                <img id="imageToCrop" src="" alt="Image to be cropped">
+            </div>
+            <div class="cropper-controls">
+                <button id="cropButton">Crop & Apply</button>
+                <button id="cancelCropButton">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.js"></script>
+
+    <script>
+        // Date Initialization
+        document.getElementById('currentDate').innerText = new Date().toLocaleDateString('en-GB');
+
+        // --- CROPPING VARIABLES ---
+        let cropper;
+        const cropModal = document.getElementById('cropModal');
+        const imageToCrop = document.getElementById('imageToCrop');
+        const photoInput = document.getElementById('inPhoto');
+        const photoPreview = document.getElementById('photoPreview');
+        const cropButton = document.getElementById('cropButton');
+        const cancelCropButton = document.getElementById('cancelCropButton');
+
+        // Function to update all resume fields from form inputs
+        function updateResume() {
+            // Helper function to get value, trim, and set placeholder if empty
+            const getValue = (id, placeholder = '') => document.getElementById(id).value.trim() || placeholder;
+
+            // General info - Set to empty string if input is empty
+            document.getElementById('outName').innerText = getValue('inName').toUpperCase();
+            document.getElementById('outRole').innerText = getValue('inRole');
+            document.getElementById('outAddress').innerText = getValue('inAddress');
+            document.getElementById('outContact').innerText = getValue('inContact');
+            document.getElementById('outSignName').innerText = getValue('inName').toUpperCase();
+
+            // Sections
+            document.getElementById('outObjective').innerText = getValue('inObjective');
+            
+            // Function to convert textarea lines to list items
+            function updateList(inputId, outputId) {
+                const list = document.getElementById(outputId);
+                list.innerHTML = '';
+                const items = document.getElementById(inputId).value.split('\n').filter(line => line.trim() !== '');
+                items.forEach(item => {
+                    const li = document.createElement('li');
+                    li.innerText = item.trim();
+                    list.appendChild(li);
+                });
+            }
+
+            updateList('inAcademic', 'outAcademic');
+            updateList('inOther', 'outOther');
+            updateList('inExp', 'outExp');
+            updateList('inHobbies', 'outHobbies');
+            updateList('inStrength', 'outStrength');
+
+            // Personal Info
+            document.getElementById('outFather').innerText = getValue('inFather');
+            document.getElementById('outDob').innerText = getValue('inDob');
+            document.getElementById('outLang').innerText = getValue('inLang');
+            document.getElementById('outNation').innerText = getValue('inNation');
+            // FIXED: Marital Status update
+            document.getElementById('outMarital').innerText = getValue('inMarital');
+        }
+
+        // Initial update to load empty state
+        updateResume();
+
+
+        // --- PHOTO FUNCTIONS WITH CROPPING ---
+        photoInput.addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    imageToCrop.src = event.target.result;
+                    cropModal.classList.add('active');
+                    
+                    if (cropper) {
+                        cropper.destroy();
+                    }
+                    // Aspect ratio for 35mm wide / 45mm high (35/45 or 7/9)
+                    cropper = new Cropper(imageToCrop, {
+                        aspectRatio: 35 / 45, 
+                        viewMode: 1, 
+                        background: false
+                    });
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        cropButton.addEventListener('click', function () {
+            if (cropper) {
+                const croppedCanvas = cropper.getCroppedCanvas({
+                    width: 350, 
+                    height: 450, 
+                });
+
+                const croppedDataUrl = croppedCanvas.toDataURL('image/jpeg');
+
+                photoPreview.innerHTML = `<img src="${croppedDataUrl}" alt="Profile Photo">`;
+                photoPreview.classList.add('has-photo');
+
+                cropModal.classList.remove('active');
+                cropper.destroy();
+                cropper = null;
+            }
+        });
+
+        cancelCropButton.addEventListener('click', function () {
+            cropModal.classList.remove('active');
+            if (cropper) {
+                cropper.destroy();
+                cropper = null;
+            }
+            photoInput.value = ''; 
+        });
+
+        function removePhoto() {
+            photoPreview.innerHTML = '';
+            photoPreview.classList.remove('has-photo');
+            document.getElementById('inPhoto').value = ''; 
+        }
+
+        // --- Mobile Tab Switching ---
+        function switchTab(tab) {
+            const editorPanel = document.getElementById('editorPanel');
+            const previewPanel = document.getElementById('previewPanel');
+            const btnEdit = document.getElementById('btnEdit');
+            const btnPreview = document.getElementById('btnPreview');
+
+            if (window.innerWidth <= 768) { // Check if on mobile view
+                if (tab === 'edit') {
+                    editorPanel.classList.remove('hidden');
+                    previewPanel.classList.add('hidden');
+                    btnEdit.classList.add('active');
+                    btnPreview.classList.remove('active');
+                } else if (tab === 'preview') {
+                    updateResume(); 
+                    editorPanel.classList.add('hidden');
+                    previewPanel.classList.remove('hidden');
+                    btnEdit.classList.remove('active');
+                    btnPreview.classList.add('active');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
